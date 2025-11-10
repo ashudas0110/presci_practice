@@ -132,25 +132,66 @@
             <div class="bg-gray-50 px-6 py-4 border-b border-gray-200">
                 <h3 class="text-xl font-semibold leading-6 text-gray-900">Evaluation Report</h3>
             </div>
-            <div class="p-6 space-y-6">
+            <!-- Make this content area scrollable -->
+            <div class="p-6 space-y-6 max-h-[60vh] overflow-y-auto">
                 <!-- Scores -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div class="bg-blue-50 p-4 rounded-lg text-center">
-                        <div class="text-sm font-medium text-blue-700">Score</div>
+                        <div class="text-sm font-medium text-blue-700">Overall Score</div>
                         <div class="text-3xl font-bold text-blue-900"><span id="score">0</span> / 35</div>
                     </div>
                     <div class="bg-green-50 p-4 rounded-lg text-center">
                         <div class="text-sm font-medium text-green-700">Time Taken</div>
                         <div class="text-3xl font-bold text-green-900"><span id="final-time">00:00</span></div>
                     </div>
+                    <div class="bg-yellow-50 p-4 rounded-lg text-center">
+                        <div class="text-sm font-medium text-yellow-700">Typing Speed</div>
+                        <div class="text-3xl font-bold text-yellow-900"><span id="wpm">0</span> WPM</div>
+                    </div>
                 </div>
 
-                <!-- Feedback -->
+                <!-- Score Breakdown -->
                 <div>
-                    <h4 class="text-lg font-semibold text-gray-800 mb-2">Feedback & Improvement Tips:</h4>
-                    <ul id="feedback-text" class="list-disc list-inside space-y-1 text-sm text-gray-700 bg-gray-50 p-4 rounded-md border border-gray-200">
-                        <!-- Feedback points will be loaded here -->
-                    </ul>
+                    <h4 class="text-lg font-semibold text-gray-800 mb-2">Score Breakdown:</h4>
+                    <div id="score-breakdown" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-center">
+                        <div class="bg-gray-100 p-3 rounded-lg">
+                            <div class="text-sm font-medium text-gray-600">Title</div>
+                            <div id="title-score" class="text-lg font-bold text-gray-900">- / 5</div>
+                        </div>
+                        <div class="bg-gray-100 p-3 rounded-lg">
+                            <div class="text-sm font-medium text-gray-600">Word Count</div>
+                            <div id="wc-score" class="text-lg font-bold text-gray-900">- / 5</div>
+                        </div>
+                        <div class="bg-gray-100 p-3 rounded-lg">
+                            <div class="text-sm font-medium text-gray-600">Content</div>
+                            <div id="content-score" class="text-lg font-bold text-gray-900">- / 20</div>
+                        </div>
+                        <div class="bg-gray-100 p-3 rounded-lg">
+                            <div class="text-sm font-medium text-gray-600">Clarity</div>
+                            <div id="clarity-score" class="text-lg font-bold text-gray-900">- / 5</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Typing Metrics -->
+                <div>
+                    <h4 class="text-lg font-semibold text-gray-800 mb-2">Typing Metrics:</h4>
+                    <div id="typing-metrics" class="grid grid-cols-1 gap-2 text-center">
+                        <div class="bg-gray-100 p-3 rounded-lg">
+                            <div class="text-sm font-medium text-gray-600">Corrections (Backspace/Delete)</div>
+                            <div id="corrections-count" class="text-lg font-bold text-gray-900">0</div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- Detailed Feedback -->
+                <div>
+                    <h4 class="text-lg font-semibold text-gray-800 mb-2">Detailed Feedback:</h4>
+                    <div id="feedback-text" class="space-y-4 text-sm text-gray-700 bg-gray-50 p-4 rounded-md border border-gray-200">
+                        <!-- Detailed feedback points will be loaded here -->
+                        <p>Loading feedback...</p>
+                    </div>
                 </div>
 
                 <!-- Model Précis -->
@@ -162,8 +203,12 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-gray-50 px-6 py-4 text-right">
-                <button id="close-modal" type="button" class="inline-flex justify-center rounded-md border border-transparent bg-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+            <!-- Updated footer with two buttons -->
+            <div class="bg-gray-50 px-6 py-4 flex justify-end items-center space-x-4">
+                <button id="close-modal-btn" type="button" class="inline-flex justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Close & Edit
+                </button>
+                <button id="reset-btn" type="button" class="inline-flex justify-center rounded-md border border-transparent bg-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
                     Try Another Passage
                 </button>
             </div>
@@ -364,12 +409,24 @@
         const feedbackTextEl = document.getElementById('feedback-text');
         const modelTitleEl = document.getElementById('model-title');
         const modelPrecisEl = document.getElementById('model-precis-content');
-        const closeModalBtn = document.getElementById('close-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn'); 
+        const resetBtn = document.getElementById('reset-btn'); 
+        
+        // New Score Breakdown Elements
+        const titleScoreEl = document.getElementById('title-score');
+        const wcScoreEl = document.getElementById('wc-score');
+        const contentScoreEl = document.getElementById('content-score');
+        const clarityScoreEl = document.getElementById('clarity-score');
+ 
+        // New Metrics Elements
+        const wpmEl = document.getElementById('wpm');
+        const correctionsEl = document.getElementById('corrections-count');
 
-        // State
-        let timerInterval = null;
-        let seconds = 0;
+         // State
+         let timerInterval = null;
         let currentPassage = null;
+        let backspaceCount = 0;
+        let seconds = 0;
 
         // --- Functions ---
 
@@ -419,6 +476,13 @@
             feedbackModal.classList.add('hidden');
         }
 
+        // New function to track key presses
+        function countCorrections(e) {
+            if (e.key === 'Backspace' || e.key === 'Delete') {
+                backspaceCount++;
+            }
+        }
+
         function startTimer() {
             startBtn.disabled = true;
             submitBtn.disabled = false;
@@ -426,6 +490,14 @@
             userTitle.disabled = false;
             userPrecis.disabled = false;
             userTitle.focus();
+            
+            // Reset metrics
+            seconds = 0;
+            backspaceCount = 0;
+            timerEl.textContent = '00:00';
+
+            // Add keydown listener
+            userPrecis.addEventListener('keydown', countCorrections);
             
             timerInterval = setInterval(() => {
                 seconds++;
@@ -442,65 +514,93 @@
 
         function evaluatePrécis() {
             if (!currentPassage) return;
-            
-            // Stop timer
+            // Stop timer and remove listener
             clearInterval(timerInterval);
             timerInterval = null;
+            userPrecis.removeEventListener('keydown', countCorrections);
             
             const userTitleText = userTitle.value.trim();
             const userPrecisText = userPrecis.value.trim();
             const userWords = userPrecisText.split(/\s+/).filter(Boolean).length;
+            const wpm = Math.round(userWords / (seconds / 60)) || 0;
             
             let score = 0;
             let feedback = [];
+            let scores = { title: 0, wc: 0, content: 0, clarity: 0 };
 
             // 1. Title (5 Marks)
             if (userTitleText) {
-                score += 3;
-                feedback.push("<li>Good job on adding a title.</li>");
+                scores.title = 3;
+                feedback.push("<strong>Title:</strong> Good job on adding a title. (+3)");
             } else {
-                feedback.push("<li class='text-red-600 font-medium'>No title provided. A title is mandatory and carries marks.</li>");
+                feedback.push("<strong class='text-red-600'>Title:</strong> No title provided. A title is mandatory and carries marks. (+0)");
             }
 
             // 2. Word Count (5 Marks)
             const target = currentPassage.targetWordCount;
             const deviation = Math.abs(userWords - target);
             if (deviation <= 10) {
-                score += 5;
-                feedback.push(`<li>Excellent word count (${userWords}). Very close to the target of ~${target}.</li>`);
+                scores.wc = 5;
+                feedback.push(`<strong>Word Count:</strong> Excellent word count (${userWords}). Very close to the target of ~${target}. (+5)`);
             } else if (deviation <= 20) {
-                score += 3;
-                feedback.push(`<li>Good word count (${userWords}). Try to get even closer to the ~${target} word target.</li>`);
+                scores.wc = 3;
+                feedback.push(`<strong>Word Count:</strong> Good word count (${userWords}). Try to get even closer to the ~${target} word target. (+3)`);
             } else {
-                feedback.push(`<li class='text-yellow-700'>Your word count (${userWords}) is significantly off the ~${target} word target. Practice condensing more.</li>`);
+                scores.wc = 1;
+                feedback.push(`<strong class='text-yellow-700'>Word Count:</strong> Your word count (${userWords}) is significantly off the ~${target} word target. Practice condensing more. (+1)`);
             }
 
             // 3. Content Coverage (20 Marks)
             let contentScore = 0;
+            let contentFeedback = ["<strong>Content Coverage:</strong>"];
+            let hits = [];
+            let misses = [];
             currentPassage.feedbackPoints.forEach(point => {
                 if (userPrecisText.toLowerCase().includes(point.key.toLowerCase())) {
                     contentScore += point.mark;
-                    feedback.push(`<li><span class='text-green-600'>+</span> You successfully ${point.text}</li>`);
+                    hits.push(`<li><span class'text-green-600'>[HIT]</span> ${point.text} (+${point.mark})</li>`);
                 } else {
-                    feedback.push(`<li class='text-red-600'>- You missed the key point about: ${point.key}.</li>`);
+                    misses.push(`<li><span class='text-red-600'>[MISS]</span> You missed the key point about: <strong>${point.key}</strong>.</li>`);
                 }
             });
-            score += Math.min(contentScore, 20); // Cap at 20
+            scores.content = Math.min(contentScore, 20); // Cap at 20
+            contentFeedback.push("<ul class='list-inside list-disc mt-1'>");
+            contentFeedback.push(...hits, ...misses);
+            contentFeedback.push("</ul>");
+            feedback.push(contentFeedback.join(''));
 
             // 4. Clarity & Originality (5 Marks)
-            // Simple proxy: if they wrote *something* and it wasn't just copy-pasted (hard to check), give partial marks.
             if (userWords > 20) {
-                score += 3; // Base marks for a good attempt
-                feedback.push("<li>Your précis seems to be in your own words, which is crucial.</li>");
+                scores.clarity = 3; // Base marks for a good attempt
+                feedback.push("<strong>Clarity:</strong> Your précis seems to be in your own words, which is crucial. (+3)");
+            } else {
+                feedback.push("<strong class='text-red-600'>Clarity:</strong> The précis is too short to judge clarity. (+0)");
             }
 
+            // 5. Add Metrics Feedback
+            feedback.push(`<strong>Typing Metrics:</strong> You typed at <strong>${wpm} WPM</strong> with <strong>${backspaceCount}</strong> corrections. This is a good baseline to track.`);
+            feedback.push(`<strong class='text-purple-600'>Grammar/Spelling:</strong> Not checked by 'Quick Check'. Use '✨ Submit for AI Evaluation' for detailed grammar and phrasing analysis.`);
+
+
             // Finalize Score
+            score = scores.title + scores.wc + scores.content + scores.clarity;
             score = Math.min(Math.round(score), 35); // Cap at 35
 
             // Display Modal
             scoreEl.textContent = score;
             finalTimeEl.textContent = timerEl.textContent;
-            feedbackTextEl.innerHTML = feedback.join('');
+            wpmEl.textContent = wpm; // Show WPM
+            correctionsEl.textContent = backspaceCount; // Show corrections
+            
+            // Populate new score breakdown
+            titleScoreEl.textContent = `${scores.title} / 5`;
+            wcScoreEl.textContent = `${scores.wc} / 5`;
+            contentScoreEl.textContent = `${scores.content} / 20`;
+            clarityScoreEl.textContent = `${scores.clarity} / 5`;
+
+            // Populate detailed feedback
+            feedbackTextEl.innerHTML = feedback.map(f => `<p>${f}</p>`).join('');
+
             modelTitleEl.textContent = currentPassage.modelTitle;
             modelPrecisEl.textContent = currentPassage.modelPrecis;
 
@@ -542,41 +642,63 @@
             // Stop timer and show loading
             clearInterval(timerInterval);
             timerInterval = null;
+            userPrecis.removeEventListener('keydown', countCorrections); // Stop listening
+            
             loadingOverlay.classList.remove('hidden');
             submitBtn.disabled = true;
             submitGeminiBtn.disabled = true;
 
             const userTitleText = userTitle.value.trim();
             const userPrecisText = userPrecis.value.trim();
+            const userWords = userPrecisText.split(/\s+/).filter(Boolean).length;
+            const wpm = Math.round(userWords / (seconds / 60)) || 0;
             
             // Define the JSON schema for the desired response
             const schema = {
                 type: "OBJECT",
                 properties: {
-                    score: { 
-                        type: "NUMBER",
-                        description: "The final score out of 35."
+                    totalScore: { type: "NUMBER", description: "The final total score out of 35." },
+                    scoreBreakdown: {
+                        type: "OBJECT",
+                        properties: {
+                            titleScore: { type: "NUMBER", description: "Score for title (out of 5)." },
+                            wordCountScore: { type: "NUMBER", description: "Score for word count (out of 5)." },
+                            contentScore: { type: "NUMBER", description: "Score for content coverage (out of 20)." },
+                            clarityScore: { type: "NUMBER", description: "Score for clarity/originality (out of 5)." }
+                        },
+                        required: ["titleScore", "wordCountScore", "contentScore", "clarityScore"]
                     },
                     feedback: {
-                        type: "ARRAY",
-                        description: "A list of constructive feedback points.",
-                        items: { type: "STRING" }
+                        type: "OBJECT",
+                        properties: {
+                            titleFeedback: { type: "STRING", description: "Feedback for the title." },
+                            wordCountFeedback: { type: "STRING", description: "Feedback for the word count." },
+                            contentFeedback: { type: "STRING", description: "Feedback for the content coverage (list what was missed)." },
+                            clarityFeedback: { type: "STRING", description: "Feedback for clarity and originality." },
+                            grammarAndSpellingFeedback: { type: "STRING", description: "Detailed feedback on grammar, spelling, and sentence phrasing." },
+                            typingMetricsFeedback: { type: "STRING", description: "Constructive feedback on the user's WPM and correction count, linking it to performance." },
+                            overallSummary: { type: "STRING", description: "A final summary paragraph." }
+                        },
+                        required: ["titleFeedback", "wordCountFeedback", "contentFeedback", "clarityFeedback", "grammarAndSpellingFeedback", "typingMetricsFeedback", "overallSummary"]
                     }
                 },
-                required: ["score", "feedback"]
+                required: ["totalScore", "scoreBreakdown", "feedback"]
             };
 
-            const systemPrompt = `You are an expert English evaluator for the PFRDA and SEBI Grade A officers exam. Your task is to score a précis out of 35 marks.
-
+            const systemPrompt = `You are a strict, expert English evaluator for the PFRDA and SEBI Grade A officers exam. Your task is to score a précis out of 35 marks and provide comprehensive feedback.
+            Evaluate based on the following criteria and provide a JSON response as per the schema.
+            
             Criteria:
-            1. Title (5 marks): Is it relevant and concise?
-            2. Word Count (5 marks): Is it close to the target?
-            3. Content Coverage (20 marks): Does it capture ALL main ideas without missing key points?
-            4. Clarity & Originality (5 marks): Is it written in the user's own words? Is it clear?
+            1. Title (5 marks): Is it relevant, concise, and captures the main theme?
+            2. Word Count (5 marks): Is it close to the target? Penalize heavily if too long or too short.
+            3. Content Coverage (20 marks): Does it capture ALL main ideas? Does it omit examples? Does it miss key logic?
+            4. Clarity & Originality (5 marks): Is it written in the user's own words? Is it clear and coherent?
+            5. Grammar, Spelling & Phrasing: Provide a detailed check. Are there misspellings? Grammatical errors? Awkward phrasing? (This feedback goes into 'clarity' score).
+            6. Typing Metrics (Context): The user will provide their WPM and Correction Count. Use this to provide feedback. E.g., "A high correction count (like ${backspaceCount}) suggests you may be editing while drafting. Try to plan first and write in one flow." or "Your WPM (${wpm}) is solid."
             
-            Provide a final score (as a number) and a list of feedback points (what they did well, what they missed). Be strict but constructive.`;
+            Be strict but constructive. Provide specific, actionable feedback for each category.`;
             
-            const userQuery = `Original Passage:\n"${currentPassage.text}"\n\nTarget Word Count: ${currentPassage.targetWordCount}\n\nUser's Title: "${userTitleText}"\n\nUser's Précis:\n"${userPrecisText}"`;
+            const userQuery = `Original Passage:\n"${currentPassage.text}"\n\nTarget Word Count: ${currentPassage.targetWordCount}\n\nUser's Title: "${userTitleText}"\n\nUser's Précis:\n"${userPrecisText}"\n\n--- METRICS ---\nUser's WPM: ${wpm}\nUser's Correction Count: ${backspaceCount}`;
 
             const apiKey = ""; // Leave empty as per instructions
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
@@ -608,10 +730,31 @@
                 const jsonText = candidate.content.parts[0].text;
                 const evaluation = JSON.parse(jsonText);
 
-                // Populate and display the modal with AI feedback
-                scoreEl.textContent = evaluation.score;
+                // Populate and display the modal with detailed AI feedback
+                scoreEl.textContent = evaluation.totalScore;
                 finalTimeEl.textContent = timerEl.textContent;
-                feedbackTextEl.innerHTML = evaluation.feedback.map(f => `<li>${f.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('');
+                wpmEl.textContent = wpm; // Show WPM
+                correctionsEl.textContent = backspaceCount; // Show corrections
+
+                // Populate score breakdown
+                const { scoreBreakdown, feedback } = evaluation;
+                titleScoreEl.textContent = `${scoreBreakdown.titleScore} / 5`;
+                wcScoreEl.textContent = `${scoreBreakdown.wordCountScore} / 5`;
+                contentScoreEl.textContent = `${scoreBreakdown.contentScore} / 20`;
+                clarityScoreEl.textContent = `${scoreBreakdown.clarityScore} / 5`;
+
+                // Populate detailed feedback
+                feedbackTextEl.innerHTML = `
+                    <p><strong>Overall Summary:</strong> ${feedback.overallSummary.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                    <hr class="my-3 border-gray-200">
+                    <p><strong>Title:</strong> ${feedback.titleFeedback.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                    <p><strong>Word Count:</strong> ${feedback.wordCountFeedback.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                    <p><strong>Content Coverage:</strong> ${feedback.contentFeedback.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                    <p><strong>Clarity & Originality:</strong> ${feedback.clarityFeedback.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                    <hr class="my-3 border-gray-200">
+                    <p><strong>Grammar, Spelling & Phrasing:</strong> ${feedback.grammarAndSpellingFeedback.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                    <p><strong>Typing Metrics Analysis:</strong> ${feedback.typingMetricsFeedback.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+                `;
 
                 // Show model answer (from hardcoded data)
                 modelTitleEl.textContent = currentPassage.modelTitle;
@@ -624,6 +767,15 @@
                 // Display error in the modal
                 scoreEl.textContent = "Error";
                 finalTimeEl.textContent = timerEl.textContent;
+                wpmEl.textContent = wpm; // Still show metrics even on error
+                correctionsEl.textContent = backspaceCount;
+                
+                // Reset score breakdown
+                titleScoreEl.textContent = `- / 5`;
+                wcScoreEl.textContent = `- / 5`;
+                contentScoreEl.textContent = `- / 20`;
+                clarityScoreEl.textContent = `- / 5`;
+                
                 feedbackTextEl.innerHTML = `<li>An error occurred while evaluating: ${error.message}</li><li>Please try again.</li>`;
                 modelTitleEl.textContent = "N/A";
                 modelPrecisEl.textContent = "N/A";
@@ -644,7 +796,14 @@
         userPrecis.addEventListener('input', updateWordCount);
         submitBtn.addEventListener('click', evaluatePrécis);
         submitGeminiBtn.addEventListener('click', evaluateWithGemini); // New listener
+        
+        // New listener for just closing the modal
         closeModalBtn.addEventListener('click', () => {
+            feedbackModal.classList.add('hidden');
+        });
+
+        // Renamed listener for resetting the app
+        resetBtn.addEventListener('click', () => {
             feedbackModal.classList.add('hidden');
             // Reset to select screen
             practiceArea.classList.add('hidden');
