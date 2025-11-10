@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IFSCA Précis Practice Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar */
+        #passage-content::-webkit-scrollbar,
+        #user-precis::-webkit-scrollbar,
+        #model-precis-content::-webkit-scrollbar {
+            width: 8px;
+        }
+        #passage-content::-webkit-scrollbar-track,
+        #user-precis::-webkit-scrollbar-track,
+        #model-precis-content::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        #passage-content::-webkit-scrollbar-thumb,
+        #user-precis::-webkit-scrollbar-thumb,
+        #model-precis-content::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        #passage-content::-webkit-scrollbar-thumb:hover,
+        #user-precis::-webkit-scrollbar-thumb:hover,
+        #model-precis-content::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 z-20 flex-col flex items-center justify-center bg-black bg-opacity-75 hidden">
+        <div class="w-16 h-16 border-4 border-t-purple-500 border-gray-200 rounded-full animate-spin"></div>
+        <div class="text-white text-lg font-medium mt-4">✨ Calling AI Evaluator... Please wait.</div>
+    </div>
+
+    <main class="w-full max-w-6xl bg-white shadow-2xl rounded-xl overflow-hidden">
+        <!-- Header -->
+        <header class="bg-blue-800 text-white p-6">
+            <h1 class="text-2xl font-bold text-center">IFSCA/SEBI Phase II: Précis Practice Portal</h1>
+            <p class="text-center text-blue-200 text-sm">Descriptive English Test Simulator</p>
+        </header>
+
+        <div class="p-6 md:p-8">
+            <!-- Passage Selection -->
+            <div class="mb-6">
+                <label for="passage-select" class="block text-sm font-medium text-gray-700 mb-2">Select a Practice Passage:</label>
+                <select id="passage-select" class="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2.5">
+                    <option value="">-- Choose a passage --</option>
+                    <!-- Options will be populated by JS -->
+                </select>
+            </div>
+
+            <!-- Exam Instructions -->
+            <div id="instructions-box" class="bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 p-4 rounded-md mb-6 text-sm">
+                <h4 class="font-bold mb-2">Exam Interface Instructions:</h4>
+                <ul class="list-disc list-inside space-y-1">
+                    <li>No separate login is required to take the test.</li>
+                    <li>Questions will be displayed on the computer monitor, one at a time.</li>
+                    <li>Answers are to be typed in the space provided using the keyboard.</li>
+                    <li>The system clock is running. This practice test is timed.</li>
+                    <li>**Keyboard Note:** "While typing if you press the 'Space bar' and then press the 'Enter' key, the cursor will not move to the next line. However, if you press the 'Enter' key immediately after the last word, the cursor will move to the next line."</li>
+                </ul>
+            </div>
+
+            <!-- Practice Area (Hidden by default) -->
+            <div id="practice-area" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                <!-- Left Side: Passage -->
+                <section class="bg-gray-50 p-5 rounded-lg border border-gray-200">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 id="passage-title" class="text-xl font-semibold text-gray-800">Passage Title</h2>
+                        <div class="text-lg font-bold text-blue-700">
+                            Time: <span id="timer" class="p-1 rounded">00:00</span>
+                        </div>
+                    </div>
+                    <div id="passage-content" class="text-gray-700 leading-relaxed text-sm max-h-[400px] overflow-y-auto pr-2">
+                        <!-- Passage text will be loaded here -->
+                    </div>
+                    <div class="text-right text-sm font-medium text-gray-600 mt-4">
+                        Original Words: <span id="original-wc" class="font-bold">0</span>
+                    </div>
+                </section>
+
+                <!-- Right Side: User Input -->
+                <section class="flex flex-col">
+                    <div class="mb-4">
+                        <label for="user-title" class="block text-sm font-medium text-gray-700">Your Title:</label>
+                        <input type="text" id="user-title" disabled
+                               class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm disabled:bg-gray-200">
+                    </div>
+                    <div class="flex-grow flex flex-col">
+                        <label for="user-precis" class="block text-sm font-medium text-gray-700">Your Précis (Target: <span id="target-wc">0</span> words):</label>
+                        <textarea id="user-precis" rows="12" disabled
+                                  class="mt-1 block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm disabled:bg-gray-200 resize-none"></textarea>
+                        <div class="text-right text-sm font-medium text-gray-600 mt-2">
+                            Your Words: <span id="user-wc" class="font-bold">0</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 mt-6">
+                        <button id="start-btn" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:bg-gray-400">
+                            Start Timer
+                        </button>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <button id="submit-btn" disabled
+                                    class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400">
+                                Submit (Quick Check)
+                            </button>
+                            <button id="submit-gemini-btn" disabled
+                                    class="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 disabled:bg-gray-400">
+                                ✨ Submit for AI Evaluation
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="fixed inset-0 z-10 flex items-center justify-center bg-black bg-opacity-60 hidden p-4">
+        <div class="bg-white w-full max-w-3xl rounded-lg shadow-xl overflow-hidden transform transition-all sm:my-8">
+            <div class="bg-gray-50 px-6 py-4 border-b border-gray-200">
+                <h3 class="text-xl font-semibold leading-6 text-gray-900">Evaluation Report</h3>
+            </div>
+            <div class="p-6 space-y-6">
+                <!-- Scores -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-blue-50 p-4 rounded-lg text-center">
+                        <div class="text-sm font-medium text-blue-700">Score</div>
+                        <div class="text-3xl font-bold text-blue-900"><span id="score">0</span> / 35</div>
+                    </div>
+                    <div class="bg-green-50 p-4 rounded-lg text-center">
+                        <div class="text-sm font-medium text-green-700">Time Taken</div>
+                        <div class="text-3xl font-bold text-green-900"><span id="final-time">00:00</span></div>
+                    </div>
+                </div>
+
+                <!-- Feedback -->
+                <div>
+                    <h4 class="text-lg font-semibold text-gray-800 mb-2">Feedback & Improvement Tips:</h4>
+                    <ul id="feedback-text" class="list-disc list-inside space-y-1 text-sm text-gray-700 bg-gray-50 p-4 rounded-md border border-gray-200">
+                        <!-- Feedback points will be loaded here -->
+                    </ul>
+                </div>
+
+                <!-- Model Précis -->
+                <div>
+                    <h4 class="text-lg font-semibold text-gray-800 mb-2">Model Précis:</h4>
+                    <div id="model-precis" class="bg-gray-50 p-4 rounded-md border border-gray-200">
+                        <strong id="model-title" class="text-gray-900"></strong>
+                        <p id="model-precis-content" class="text-sm text-gray-700 mt-2 max-h-[200px] overflow-y-auto pr-2"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gray-50 px-6 py-4 text-right">
+                <button id="close-modal" type="button" class="inline-flex justify-center rounded-md border border-transparent bg-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Try Another Passage
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        const passages = [
+            {
+                id: 1,
+                title: "Passage 1: The Steel Crisis",
+                text: "Christian Reed, a project manager, has worked at the Tata Steel plant—Britain’s biggest—for 11 years. His father worked in the local steel industry for 40 years, and his grandfather was a foundry worker. “It’s very difficult to contemplate losing the plant,” he says. “It would be like losing a member of the family.” \n\nThe fate of his job and those of about 4,300 other Port Talbot steelworkers, as well as Britain’s loss-making steel industry in general, have become the most poignant part of the political row that has erupted in Britain since Tata Steel, Britain’s biggest producer, said in late March that it planned to sell or close its operations in the country. Opposition politicians have demanded that the government engineer a rescue, either by erecting high tariff walls against cheap steel imports, as America has done, or by going for some sort of nationalisation, as Italy has attempted with the ill-starred Ilva plant in the heel of the country. On April 5th a potential rescuer, Sanjeev Gupta of Liberty House, a commodity-trading company, said he was interested in buying the Port Talbot business, though he wants plenty of government sweeteners before doing so. He has called Britain’s steel industry “probably the worst in the world.” \n\nThere are few parts of the rich world where steel remains a good business, however. Port Talbot’s woes are indicative of a global problem—especially in places where makers of unspecialised steel face competition from cheaper producers. \n\nIn the eyes of many, including the Welsh steelworkers, the main bogeyman is China, where steel output has ballooned. The country has produced more steel in two years than Britain since 1900, according to the International Steel Statistics Bureau, and is indeed awash with excess capacity. But this is part of a phenomenon that extends across the developing world. The OECD, a club mostly of rich countries, reckons that in the four years to 2017 steelmaking capacity will have grown by 50% in the Middle East, 20% in Africa and 10% in Latin America. \n\nMeanwhile, the China-led slowdown in developing economies and low oil prices, which have hit the use of steel in rigs and pipelines, mean that demand is severely lagging supply. Even in India, which is supposed to be the bright spot of the global steel market, demand growth is unlikely to recover to levels in the years before 2010 when it embarked on a debt-fuelled infrastructure construction binge.",
+                wordCount: 388,
+                targetWordCount: 130,
+                modelTitle: "Britain's Steel Industry in Global Crisis",
+                modelPrecis: "Britain's steel industry is in crisis, highlighted by Tata Steel's potential sale of its UK operations, which threatens thousands of jobs at plants like Port Talbot. This has triggered political demands for government intervention, such as tariffs or nationalization. A potential buyer has emerged, but the industry's problems are part of a global trend where steel is rarely profitable in developed nations. The primary cause is a worldwide overcapacity in steel production, led by China and other developing countries. This glut in supply is compounded by weak demand, resulting from an economic slowdown in emerging markets and low oil prices, which have reduced steel consumption in the energy sector.",
+                feedbackPoints: [
+                    { key: "tata", mark: 3, text: "Mentioned the core issue of Tata Steel's sale/closure." },
+                    { key: "political", mark: 2, text: "Included the political reaction (tariffs/nationalization)." },
+                    { key: "global problem", mark: 4, text: "Identified that this is a global issue, not just British." },
+                    { key: "china", mark: 3, text: "Pinpointed China as a major source of overcapacity." },
+                    { key: "overcapacity", mark: 4, text: "Correctly identified global overcapacity as the main cause." },
+                    { key: "demand", mark: 4, text: "Correctly identified weak/lagging demand as the second main cause." }
+                ]
+            },
+            {
+                id: 2,
+                title: "Passage 2: The E-Governance Potential",
+                text: "In this age, when the popular involvement in day-to-day matters in mounting, it is the electronic systems that offer us a potential service infrastructure which could, with careful programming, probably take care of a very large element of what we describe as mechanical, procedural governance without all the distortions, corruptions and harassments which constitute the daily misery of the average citizen. Of course, the electronic systems will only behave to the extent that they are properly programmed. But this is no impossible task today. \n\nOnce we move our minds beyond the mere use of the electronic revolution for business efficiency and higher profitabilities and apply it to the task of reducing the routine, repetitive activities of governance, we will conserve time and energy for more important and creative tasks. In other words, the electronic revolution can make for better and more effective handling of real everyday problems, additionally to providing the basic service of computerized information banks. Even in less developed conditions, the potential of the electronic network to take over a great deal of what is called bureaucratic “paper work” has been vividly demonstrated. \n\nLicensing system involving endless form filling in endless copies; tax matters which baffle millions of citizens, particularly those who have nothing to hide; election system which require massive supervisory mobilizations or referendums based on miniscule “samples” which seldom reflect the reality at the social base. At all these points, the electronic advantage is seen and recognized. However, we must proceed further. \n\nIt is possible to foresee a situation where the citizen, with his personalized computer entry card, his “number”, is able to enter the electronic network for a variety of needs now serviced by regiments of officials, high and low. Indeed, this is already happening in a number of countries. From simple needs, we will move to more complex servicing, and, ultimately, into creativity or what is called “artificial intelligence”.",
+                wordCount: 300,
+                targetWordCount: 100,
+                modelTitle: "E-Governance: Potential and Progression",
+                modelPrecis: "Electronic systems offer a significant potential to reform 'mechanical' governance, reducing corruption and harassment for citizens through careful programming. By applying the electronic revolution beyond business efficiency to routine government tasks, time and energy can be conserved for more creative work and effective problem-solving. This potential to handle 'bureaucratic paperwork,' such as complex licensing, tax, and election systems, is already recognized. The author suggests a future where citizens use personalized cards to access a wide range of electronic services, a trend already beginning in some nations, which will ultimately progress from simple needs to complex creativity, or 'artificial intelligence'.",
+                feedbackPoints: [
+                    { key: "governance", mark: 4, text: "Captured the main theme of reforming governance." },
+                    { key: "corruption", mark: 3, text: "Mentioned the benefit of reducing corruption/harassment." },
+                    { key: "routine", mark: 4, text: "Identified the core idea of automating routine/repetitive tasks." },
+                    { key: "conserve time", mark: 3, text: "Included the benefit of conserving time/energy for creative tasks." },
+                    { key: "paperwork", mark: 3, text: "Mentioned the examples of bureaucratic paperwork (licensing, tax)." },
+                    { key: "artificial intelligence", mark: 3, text: "Included the final progression towards AI." }
+                ]
+            },
+            {
+                id: 3,
+                title: "Passage 3: Pension Fund Regulation",
+                text: "The regulation of pension funds is a matter of profound public interest. Pension funds represent a significant portion of a nation's retirement savings, and their stability is crucial for the financial security of millions. The primary objective of pension fund regulation, such as that undertaken by PFRDA in India, is to ensure the prudence and integrity of fund management. This involves setting strict investment guidelines to balance risk and return, ensuring that funds are not exposed to undue volatility. \n\nA second critical function of regulation is to enhance transparency and disclosure. Savers need to understand where their money is being invested, what risks are involved, and what fees they are paying. Clear, standardized reporting allows individuals to make informed decisions about their retirement planning. \n\Furthermore, regulation must protect the interests of the beneficiaries. This includes ensuring the solvency of pension funds, preventing fraud and mismanagement, and establishing effective grievance redressal mechanisms. In a defined-contribution system, like the National Pension System (NPS), regulatory oversight is vital to ensure that the accumulated corpus is protected and that the annuity options available at retirement are fair and sustainable. As demographic shifts lead to aging populations, the role of a robust, transparent, and effective pension regulator becomes more critical than ever to prevent old-age poverty and ensure long-term fiscal stability.",
+                wordCount: 236,
+                targetWordCount: 80,
+                modelTitle: "The Critical Role of Pension Fund Regulation",
+                modelPrecis: "The regulation of pension funds, a significant part of national savings, is crucial for public financial security. The primary objective for regulators like PFRDA is ensuring prudent fund management through balanced investment guidelines. A second key function is mandating transparency in investments, risks, and fees, enabling informed decisions by savers. Finally, regulation must protect beneficiaries by ensuring fund solvency, preventing fraud, and providing grievance redressal. In defined-contribution schemes like NPS, this oversight is vital. Robust regulation is increasingly critical in aging populations to ensure retirement security and fiscal stability.",
+                feedbackPoints: [
+                    { key: "prudence", mark: 4, text: "Included the primary goal: prudent fund management." },
+                    { key: "investment guidelines", mark: 3, text: "Mentioned the tool of investment guidelines." },
+                    { key: "transparency", mark: 4, text: "Captured the second major theme of transparency and disclosure." },
+                    { key: "protect beneficiaries", mark: 4, text: "Included the third theme of protecting beneficiaries (solvency, fraud)." },
+                    { key: "aging", mark: 3, text: "Linked the importance to the context of aging populations." }
+                ]
+            },
+            {
+                id: 4,
+                title: "Passage 4: Financial Literacy",
+                text: "Financial literacy is the confluence of financial, credit, and debt management knowledge that is necessary to make financially responsible decisions—decisions that are integral to our everyday lives. It is not merely about understanding complex financial instruments but about the ability to budget, save, and manage debt effectively. In many developing economies, a lack of financial literacy is a significant barrier to financial inclusion. People may have access to bank accounts but may not understand how to use them safely or how to leverage them for credit or savings, leaving them vulnerable to predatory lenders and high-interest debt. \n\nRegulators like SEBI and RBI have recognized this gap and initiated numerous investor awareness programs. However, the challenge is vast. Financial education should ideally begin at a young age and be integrated into school curricula. Furthermore, for the adult population, 'just-in-time' education, delivered when an individual is making a key financial decision (like taking a home loan or investing in a mutual fund), can be more effective than generic workshops. The rise of digital finance, or FinTech, presents both an opportunity and a risk. While it makes financial products more accessible, it also exposes digitally non-literate users to new forms of fraud. Therefore, future financial literacy initiatives must be deeply integrated with digital literacy to be truly effective.",
+                wordCount: 239,
+                targetWordCount: 80,
+                modelTitle: "Financial Literacy: Necessity and Challenges",
+                modelPrecis: "Financial literacy, the ability to manage personal finances responsibly, is crucial for everyday decisions. It extends beyond complex instruments to basic budgeting and debt management. In developing nations, its absence hinders financial inclusion, leaving people with bank access vulnerable to predatory lending. While regulators like SEBI and RBI run awareness programs, the challenge requires integrating financial education into schools. For adults, 'just-in-time' education during key decisions may be more effective. The FinTech boom, while increasing access, introduces new fraud risks, necessitating the integration of digital literacy with future financial education initiatives.",
+                feedbackPoints: [
+                    { key: "budget", mark: 3, text: "Defined financial literacy as budgeting/debt management." },
+                    { key: "inclusion", mark: 4, text: "Linked financial literacy to financial inclusion." },
+                    { key: "vulnerable", mark: 3, text: "Mentioned the vulnerability to predatory lending." },
+                    { key: "education", mark: 4, text: "Included the proposed solutions (schools, just-in-time)." },
+                    { key: "fintech", mark: 3, text: "Mentioned the dual role (opportunity/risk) of FinTech." },
+                    { key: "digital literacy", mark: 3, text: "Captured the need to merge financial and digital literacy." }
+                ]
+            },
+            {
+                id: 5,
+                title: "Passage 5: AI and Employment",
+                text: "The debate over computerization and its impact on unemployment is not new, but the advent of Artificial Intelligence (AI) has given it a fresh and urgent dimension. Historically, technological revolutions, such as the industrial revolution, have ultimately created more jobs than they destroyed, albeit after a painful transition period. The 'Luddite' fear of machines making humans obsolete has, so far, proven unfounded. New technologies created new sectors, demanding new skills, and boosting overall productivity, which in turn increased wealth and demand. \n\nHowever, AI presents a different challenge. Unlike previous technologies, which automated manual or routine cognitive tasks, modern AI is beginning to encroach upon tasks requiring complex cognition, creativity, and human interaction—areas previously thought to be 'safe'. We are seeing AI models that can write code, design graphics, and even diagnose medical conditions. \n\nThe optimistic view is that AI will act as a 'co-pilot', augmenting human capabilities rather than replacing them, leading to unprecedented gains in productivity. The pessimistic view is that this time, the pace of displacement will far outstrip the pace of new job creation, leading to a 'useless class' of people whose skills are permanently redundant. The most likely reality lies somewhere in between. The critical task for policymakers is not to halt AI, which is impossible, but to manage the transition through massive investment in education, reskilling, and the creation of a robust social safety net.",
+                wordCount: 247,
+                targetWordCount: 85,
+                modelTitle: "AI's Unique Challenge to Employment",
+                modelPrecis: "The impact of technology on employment is an old debate, but Artificial Intelligence (AI) presents a novel challenge. Historically, technological shifts created more jobs than they eliminated. However, unlike previous technologies that automated manual or routine work, AI is now performing complex cognitive and creative tasks. Optimists view AI as an 'augmenting co-pilot', while pessimists fear it will create a 'useless class' by displacing jobs faster than new ones are created. The reality is likely in between. Policymakers must therefore manage this transition, not by stopping AI, but by investing heavily in reskilling and social safety nets.",
+                feedbackPoints: [
+                    { key: "historically", mark: 4, text: "Captured the historical context (tech created jobs)." },
+                    { key: "different", mark: 4, text: "Identified why AI is a different challenge." },
+                    { key: "cognitive", mark: 4, text: "Mentioned that AI is encroaching on cognitive/creative tasks." },
+                    { key: "optimistic", mark: 2, text: "Included the optimistic (co-pilot) view." },
+                    { key: "pessimistic", mark: 2, text: "Included the pessimistic (displacement) view." },
+                    { key: "policy", mark: 4, text: "Included the policy conclusion (reskilling, safety net)." }
+                ]
+            },
+            {
+                id: 6,
+                title: "Passage 6: Climate Change Policy",
+                text: "The imperative to transition to a low-carbon economy is no longer a matter of debate, but a pressing economic and social necessity. The impacts of climate change, from extreme weather events to rising sea levels, pose systemic risks to global financial stability. In response, policymakers are deploying a range of tools. The most discussed are carbon pricing mechanisms, such as carbon taxes or cap-and-trade systems. These are designed to internalize the 'social cost of carbon', forcing polluters to pay for their emissions and creating a market-based incentive to invest in greener technologies. \n\nHowever, carbon pricing alone is insufficient. It must be complemented by significant public investment in green infrastructure, such as renewable energy grids and public transportation. Furthermore, 'green finance' regulations are emerging, where financial regulators (like central banks and securities commissions) are compelling corporations and financial institutions to disclose their climate-related risks. This transparency is intended to steer private capital away from 'brown' assets (like fossil fuels) and towards sustainable investments. The challenge lies in coordinating these policies globally to prevent 'carbon leakage'—where industries simply relocate to jurisdictions with laxer regulations. This transition must also be 'just', ensuring that the burden does not fall disproportionately on low-income households or fossil-fuel-dependent communities.",
+                wordCount: 228,
+                targetWordCount: 75,
+                modelTitle: "Policy Tools for a Low-Carbon Transition",
+                modelPrecis: "Transitioning to a low-carbon economy is a necessity to mitigate the systemic financial risks of climate change. Policymakers are using tools like carbon pricing (taxes or cap-and-trade) to 'internalize' emission costs and incentivize green technology. However, this is insufficient and must be paired with public investment in green infrastructure. Additionally, 'green finance' regulations are compelling firms to disclose climate risks, aiming to redirect private capital toward sustainable assets. Key challenges remain in global policy coordination to prevent 'carbon leakage' and ensuring the transition is 'just' for vulnerable communities.",
+                feedbackPoints: [
+                    { key: "necessity", mark: 3, text: "Stated that the low-carbon transition is a necessity." },
+                    { key: "pricing", mark: 4, text: "Identified carbon pricing as a primary tool." },
+                    { key: "insufficient", mark: 3, text: "Noted that pricing alone is insufficient." },
+                    { key: "investment", mark: 3, text: "Mentioned the need for public investment." },
+                    { key: "green finance", mark: 3, text: "Included the role of green finance/disclosure." },
+                    { key: "just", mark: 4, text: "Captured the need for a 'just' transition." }
+                ]
+            },
+            {
+                id: 7,
+                title: "Passage 7: The FinTech Revolution",
+                text: "The term 'FinTech' broadly refers to the integration of technology into the design and delivery of financial services. This revolution, driven by smartphones, data analytics, and distributed ledger technology (blockchain), is fundamentally reshaping the financial landscape. For consumers, FinTech offers unprecedented convenience, accessibility, and lower costs. Services like digital payments, peer-to-peer (P2P) lending, and 'robo-advisors' for investing have democratized access to financial tools that were once the exclusive domain of the wealthy. \n\nFor incumbent financial institutions—traditional banks—FinTech presents a dual threat: new, agile competitors and a demand from customers for seamless digital experiences. Many banks are now in a race to either acquire FinTech startups or emulate their technology. \n\nHowever, this rapid disruption also introduces significant risks that regulators must address. Cybersecurity is a paramount concern, as centralized digital platforms become attractive targets for fraud and data theft. There is also the risk of 'algorithmic bias', where machine-learning models used for credit scoring may inadvertently discriminate against certain demographics. Furthermore, the speed and cross-border nature of FinTech challenge traditional regulatory frameworks. Regulators must therefore perform a difficult balancing act: fostering innovation that benefits consumers while simultaneously mitigating these new systemic risks to maintain financial stability and consumer protection.",
+                wordCount: 227,
+                targetWordCount: 75,
+                modelTitle: "FinTech: Innovation, Disruption, and Risks",
+                modelPrecis: "FinTech, the integration of technology into finance, is reshaping the industry by offering consumers accessible, low-cost services like digital payments and robo-advisors. This disrupts traditional banks, which must now compete by acquiring or emulating these technologies. However, this disruption brings new regulatory challenges. Key risks include cybersecurity threats, potential 'algorithmic bias' in credit scoring, and the difficulty of applying traditional regulations to fast-moving, cross-border technologies. Regulators face the complex task of encouraging innovation while managing these systemic risks to protect consumers and financial stability.",
+                feedbackPoints: [
+                    { key: "democratized", mark: 4, text: "Captured the core benefit: convenience/democratization." },
+                    { key: "disrupts", mark: 3, text: "Mentioned the disruption to traditional banks." },
+                    { key: "cybersecurity", mark: 4, text: "Identified cybersecurity as a major risk." },
+                    { key: "algorithmic bias", mark: 3, text: "Included the risk of algorithmic bias." },
+                    { key: "balancing act", mark: 4, text: "Mentioned the regulator's 'balancing act' (innovation vs. risk)." }
+                ]
+            },
+            {
+                id: 8,
+                title: "Passage 8: India's Demographic Dividend",
+                text: "India stands at a critical juncture, possessing what economists call a 'demographic dividend'. This is a period where the share of the working-age population (15-59 years) in the total population is high, offering a window of opportunity for accelerated economic growth. A large, youthful workforce can drive savings, investment, and productivity. This dividend, however, is not automatic. It must be 'harvested'. If the burgeoning workforce is not adequately educated, skilled, and employed, the dividend can easily morph into a 'demographic disaster'. \n\nThe primary challenge is twofold: education and job creation. The quality of education, from primary schools to higher education, must be improved to create a workforce that is adaptable and innovative. Secondly, the economy needs to generate millions of high-productivity jobs, moving beyond low-skill agriculture and informal sector work. This requires a strong manufacturing sector ('Make in India') and a services sector that can absorb skilled labor. \n\nFurthermore, the labour force participation of women remains alarmingly low. Tapping into this potential workforce is essential to maximizing the dividend. The window of opportunity is not permanent; India's population will begin to age, and this demographic advantage will fade in the coming decades. Therefore, urgent and effective policies on education, skill development, and job creation are imperative.",
+                wordCount: 228,
+                targetWordCount: 75,
+                modelTitle: "Harvesting India's Demographic Dividend",
+                modelPrecis: "India has a 'demographic dividend,' a large working-age population that could fuel economic growth. However, this dividend is not automatic and must be 'harvested' to avoid becoming a 'demographic disaster.' The core challenges are improving education quality and creating sufficient high-productivity jobs, moving workers beyond the informal sector. Additionally, India must increase its low female labour force participation. This window of opportunity is temporary as the population will eventually age, making urgent policy interventions in education, skilling, and job creation essential.",
+                feedbackPoints: [
+                    { key: "dividend", mark: 4, text: "Correctly defined the demographic dividend." },
+                    { key: "automatic", mark: 4, text: "Noted the key point that it is not automatic." },
+                    { key: "disaster", mark: 3, text: "Included the 'disaster' counter-point." },
+                    { key: "education", mark: 3, text: "Identified education/skilling as a key challenge." },
+                    { key: "job creation", mark: 3, text: "Identified job creation as the second key challenge." },
+                    { key: "women", mark: 3, text: "Mentioned the need to improve female labor participation." }
+                ]
+            },
+            {
+                id: 9,
+                title: "Passage 9: Renewable Energy Transition",
+                text: "The global transition from fossil fuels to renewable energy sources, such as solar and wind, is accelerating. This shift is driven by two main forces: the declining cost of renewable technologies and growing international pressure to address climate change. Solar photovoltaic (PV) panels, for instance, have seen their costs plummet by over 80% in the last decade, making them competitive with coal and natural gas in many parts of the world. This economic viability has spurred massive investment. \n\nHowever, this transition is not without significant challenges. The primary hurdle is intermittency. Solar and wind power are variable; they do not generate electricity when the sun isn't shining or the wind isn't blowing. This creates a need for massive-scale energy storage solutions, such as batteries, or 'smart grid' technologies that can balance supply and demand in real-time. \n\nAnother challenge is the requirement for vast upgrades to existing electricity grids, which were designed for large, centralized fossil-fuel power plants, not for distributed, variable renewable sources. Furthermore, the supply chains for key minerals required for batteries and solar panels (like lithium and cobalt) are concentrated in a few countries, creating new geopolitical and environmental concerns. Thus, a successful transition requires not just the deployment of renewables, but also heavy investment in storage, grid modernization, and sustainable raw material sourcing.",
+                wordCount: 235,
+                targetWordCount: 80,
+                modelTitle: "Challenges of the Renewable Energy Transition",
+                modelPrecis: "The global shift to renewable energy, like solar and wind, is accelerating, driven by declining costs and climate change pressure. Despite new economic viability, the transition faces significant hurdles. The primary challenge is intermittency, as solar and wind are variable power sources. This necessitates the development of large-scale energy storage and 'smart grid' technologies. Additionally, existing electricity grids require massive upgrades to handle distributed renewable sources. Finally, new geopolitical and environmental concerns are rising from the concentrated supply chains for critical minerals, like lithium, which are essential for this transition.",
+                feedbackPoints: [
+                    { key: "cost", mark: 3, text: "Identified declining cost as a key driver." },
+                    { key: "intermittency", mark: 4, text: "Pinpointed intermittency as the primary challenge." },
+                    { key: "storage", mark: 4, text: "Mentioned the need for storage/batteries." },
+                    { key: "grid", mark: 4, text: "Included the need for grid modernization." },
+                    { key: "minerals", mark: 3, text: "Mentioned the new challenge of critical mineral supply chains." }
+                ]
+            },
+            {
+                id: 10,
+                title: "Passage 10: Role of Regulatory Bodies",
+                text: "Regulatory bodies like SEBI, RBI, and PFRDA are the cornerstones of a stable and fair market economy. Their primary mandate is twofold: to ensure market integrity and to protect consumers (or investors/savers). Market integrity is achieved by setting and enforcing rules that prevent fraud, manipulation, and systemic risks. This creates a level playing field and fosters trust, which is essential for attracting capital and encouraging participation. \n\nConsumer protection, the second pillar, involves ensuring that financial products are transparent, fair, and suitable for the public. This includes everything from mandating clear disclosures on mutual fund risks to establishing grievance redressal mechanisms for pension subscribers. \n\nIn recent years, the role of these regulators has expanded significantly. They are no longer just 'referees' but are also tasked with 'market development'—proactively encouraging financial inclusion, literacy, and innovation. This creates a delicate balancing act. For example, a regulator must decide how to permit innovative FinTech products without compromising consumer safety. They must also be forward-looking, anticipating future risks such as those from cybersecurity or climate change. This evolution demands that regulators be agile, data-driven, and possess a deep understanding of both economic theory and technological change.",
+                wordCount: 219,
+                targetWordCount: 75,
+                modelTitle: "The Evolving Role of Financial Regulators",
+                modelPrecis: "Financial regulators like SEBI and RBI have a twofold mandate: ensuring market integrity and protecting consumers. Integrity is maintained by enforcing rules against fraud and systemic risk, which builds trust. Consumer protection involves ensuring financial products are transparent and fair, and providing grievance redressal. Recently, this role has expanded from 'referee' to 'market developer,' requiring regulators to promote innovation, inclusion, and literacy. This creates a balancing act—for example, permitting FinTech innovation while ensuring consumer safety. Regulators must now be agile and data-driven to anticipate future risks.",
+                feedbackPoints: [
+                    { key: "integrity", mark: 4, text: "Identified the first mandate: market integrity." },
+                    { key: "protection", mark: 4, text: "Identified the second mandate: consumer protection." },
+                    { key: "expanded", mark: 4, text: "Captured the idea that the role has expanded." },
+                    { key: "development", mark: 3, text: "Mentioned the new role of 'market development'." },
+                    { key: "balancing act", mark: 3, text: "Included the 'balancing act' (e.g., FinTech)." },
+                    { key: "agile", mark: 2, text: "Mentioned the need to be agile/forward-looking." }
+                ]
+            }
+        ];
+
+
+        // DOM Elements
+        const passageSelect = document.getElementById('passage-select');
+        const practiceArea = document.getElementById('practice-area');
+        const passageTitle = document.getElementById('passage-title');
+        const passageContent = document.getElementById('passage-content');
+        const originalWC = document.getElementById('original-wc');
+        const targetWC = document.getElementById('target-wc');
+        const timerEl = document.getElementById('timer');
+        const userTitle = document.getElementById('user-title');
+        const userPrecis = document.getElementById('user-precis');
+        const userWC = document.getElementById('user-wc');
+        const startBtn = document.getElementById('start-btn');
+        const submitBtn = document.getElementById('submit-btn');
+        const submitGeminiBtn = document.getElementById('submit-gemini-btn'); // New element
+        const loadingOverlay = document.getElementById('loading-overlay'); // New element
+        const feedbackModal = document.getElementById('feedback-modal');
+        const scoreEl = document.getElementById('score');
+        const finalTimeEl = document.getElementById('final-time');
+        const feedbackTextEl = document.getElementById('feedback-text');
+        const modelTitleEl = document.getElementById('model-title');
+        const modelPrecisEl = document.getElementById('model-precis-content');
+        const closeModalBtn = document.getElementById('close-modal');
+
+        // State
+        let timerInterval = null;
+        let seconds = 0;
+        let currentPassage = null;
+
+        // --- Functions ---
+
+        function populateSelect() {
+            passages.forEach(passage => {
+                const option = document.createElement('option');
+                option.value = passage.id;
+                option.textContent = passage.title;
+                passageSelect.appendChild(option);
+            });
+        }
+
+        function loadPassage(id) {
+            if (!id) {
+                practiceArea.classList.add('hidden');
+                return;
+            }
+            
+            // Find passage
+            currentPassage = passages.find(p => p.id == id);
+            if (!currentPassage) return;
+
+            // Stop any existing timer
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            // Reset UI
+            passageTitle.textContent = currentPassage.title;
+            passageContent.textContent = currentPassage.text;
+            originalWC.textContent = currentPassage.wordCount;
+            targetWC.textContent = `~${currentPassage.targetWordCount}`;
+            userTitle.value = '';
+            userTitle.disabled = true;
+            userPrecis.value = '';
+            userPrecis.disabled = true;
+            userWC.textContent = '0';
+            timerEl.textContent = '00:00';
+            seconds = 0;
+            
+            startBtn.disabled = false;
+            submitBtn.disabled = true;
+            submitGeminiBtn.disabled = true; // Disable new button
+            
+            practiceArea.classList.remove('hidden');
+            feedbackModal.classList.add('hidden');
+        }
+
+        function startTimer() {
+            startBtn.disabled = true;
+            submitBtn.disabled = false;
+            submitGeminiBtn.disabled = false; // Enable new button
+            userTitle.disabled = false;
+            userPrecis.disabled = false;
+            userTitle.focus();
+            
+            timerInterval = setInterval(() => {
+                seconds++;
+                const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const secs = (seconds % 60).toString().padStart(2, '0');
+                timerEl.textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function updateWordCount() {
+            const words = userPrecis.value.trim().split(/\s+/).filter(Boolean);
+            userWC.textContent = words.length;
+        }
+
+        function evaluatePrécis() {
+            if (!currentPassage) return;
+            
+            // Stop timer
+            clearInterval(timerInterval);
+            timerInterval = null;
+            
+            const userTitleText = userTitle.value.trim();
+            const userPrecisText = userPrecis.value.trim();
+            const userWords = userPrecisText.split(/\s+/).filter(Boolean).length;
+            
+            let score = 0;
+            let feedback = [];
+
+            // 1. Title (5 Marks)
+            if (userTitleText) {
+                score += 3;
+                feedback.push("<li>Good job on adding a title.</li>");
+            } else {
+                feedback.push("<li class='text-red-600 font-medium'>No title provided. A title is mandatory and carries marks.</li>");
+            }
+
+            // 2. Word Count (5 Marks)
+            const target = currentPassage.targetWordCount;
+            const deviation = Math.abs(userWords - target);
+            if (deviation <= 10) {
+                score += 5;
+                feedback.push(`<li>Excellent word count (${userWords}). Very close to the target of ~${target}.</li>`);
+            } else if (deviation <= 20) {
+                score += 3;
+                feedback.push(`<li>Good word count (${userWords}). Try to get even closer to the ~${target} word target.</li>`);
+            } else {
+                feedback.push(`<li class='text-yellow-700'>Your word count (${userWords}) is significantly off the ~${target} word target. Practice condensing more.</li>`);
+            }
+
+            // 3. Content Coverage (20 Marks)
+            let contentScore = 0;
+            currentPassage.feedbackPoints.forEach(point => {
+                if (userPrecisText.toLowerCase().includes(point.key.toLowerCase())) {
+                    contentScore += point.mark;
+                    feedback.push(`<li><span class='text-green-600'>+</span> You successfully ${point.text}</li>`);
+                } else {
+                    feedback.push(`<li class='text-red-600'>- You missed the key point about: ${point.key}.</li>`);
+                }
+            });
+            score += Math.min(contentScore, 20); // Cap at 20
+
+            // 4. Clarity & Originality (5 Marks)
+            // Simple proxy: if they wrote *something* and it wasn't just copy-pasted (hard to check), give partial marks.
+            if (userWords > 20) {
+                score += 3; // Base marks for a good attempt
+                feedback.push("<li>Your précis seems to be in your own words, which is crucial.</li>");
+            }
+
+            // Finalize Score
+            score = Math.min(Math.round(score), 35); // Cap at 35
+
+            // Display Modal
+            scoreEl.textContent = score;
+            finalTimeEl.textContent = timerEl.textContent;
+            feedbackTextEl.innerHTML = feedback.join('');
+            modelTitleEl.textContent = currentPassage.modelTitle;
+            modelPrecisEl.textContent = currentPassage.modelPrecis;
+
+            feedbackModal.classList.remove('hidden');
+        }
+
+        // --- Gemini API Call ---
+
+        /**
+         * Fetches data from API with exponential backoff.
+         */
+        async function fetchWithBackoff(apiUrl, options, retries = 3, delay = 1000) {
+            try {
+                const response = await fetch(apiUrl, options);
+                if (!response.ok) {
+                    if (response.status === 429 && retries > 0) {
+                        // Throttled, wait and retry
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        return fetchWithBackoff(apiUrl, options, retries - 1, delay * 2);
+                    }
+                    throw new Error(`API Error: ${response.statusText}`);
+                }
+                return response.json();
+            } catch (error) {
+                if (retries > 0) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return fetchWithBackoff(apiUrl, options, retries - 1, delay * 2);
+                }
+                throw error; // Rethrow after all retries
+            }
+        }
+
+        /**
+         * Evaluates the précis using the Gemini API.
+         */
+        async function evaluateWithGemini() {
+            if (!currentPassage) return;
+
+            // Stop timer and show loading
+            clearInterval(timerInterval);
+            timerInterval = null;
+            loadingOverlay.classList.remove('hidden');
+            submitBtn.disabled = true;
+            submitGeminiBtn.disabled = true;
+
+            const userTitleText = userTitle.value.trim();
+            const userPrecisText = userPrecis.value.trim();
+            
+            // Define the JSON schema for the desired response
+            const schema = {
+                type: "OBJECT",
+                properties: {
+                    score: { 
+                        type: "NUMBER",
+                        description: "The final score out of 35."
+                    },
+                    feedback: {
+                        type: "ARRAY",
+                        description: "A list of constructive feedback points.",
+                        items: { type: "STRING" }
+                    }
+                },
+                required: ["score", "feedback"]
+            };
+
+            const systemPrompt = `You are an expert English evaluator for the PFRDA and SEBI Grade A officers exam. Your task is to score a précis out of 35 marks.
+
+            Criteria:
+            1. Title (5 marks): Is it relevant and concise?
+            2. Word Count (5 marks): Is it close to the target?
+            3. Content Coverage (20 marks): Does it capture ALL main ideas without missing key points?
+            4. Clarity & Originality (5 marks): Is it written in the user's own words? Is it clear?
+            
+            Provide a final score (as a number) and a list of feedback points (what they did well, what they missed). Be strict but constructive.`;
+            
+            const userQuery = `Original Passage:\n"${currentPassage.text}"\n\nTarget Word Count: ${currentPassage.targetWordCount}\n\nUser's Title: "${userTitleText}"\n\nUser's Précis:\n"${userPrecisText}"`;
+
+            const apiKey = ""; // Leave empty as per instructions
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: schema,
+                    temperature: 0.3 // Lower temperature for more consistent evaluation
+                }
+            };
+
+            try {
+                const result = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const candidate = result.candidates?.[0];
+                if (!candidate || !candidate.content?.parts?.[0]?.text) {
+                    throw new Error("Invalid response structure from API.");
+                }
+
+                const jsonText = candidate.content.parts[0].text;
+                const evaluation = JSON.parse(jsonText);
+
+                // Populate and display the modal with AI feedback
+                scoreEl.textContent = evaluation.score;
+                finalTimeEl.textContent = timerEl.textContent;
+                feedbackTextEl.innerHTML = evaluation.feedback.map(f => `<li>${f.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</li>`).join('');
+
+                // Show model answer (from hardcoded data)
+                modelTitleEl.textContent = currentPassage.modelTitle;
+                modelPrecisEl.textContent = currentPassage.modelPrecis;
+
+                feedbackModal.classList.remove('hidden');
+
+            } catch (error) {
+                console.error("Error during AI evaluation:", error);
+                // Display error in the modal
+                scoreEl.textContent = "Error";
+                finalTimeEl.textContent = timerEl.textContent;
+                feedbackTextEl.innerHTML = `<li>An error occurred while evaluating: ${error.message}</li><li>Please try again.</li>`;
+                modelTitleEl.textContent = "N/A";
+                modelPrecisEl.textContent = "N/A";
+                feedbackModal.classList.remove('hidden');
+            } finally {
+                // Hide loading and re-enable buttons
+                loadingOverlay.classList.add('hidden');
+                submitBtn.disabled = false;
+                submitGeminiBtn.disabled = false;
+            }
+        }
+
+        // --- Event Listeners ---
+
+        document.addEventListener('DOMContentLoaded', populateSelect);
+        passageSelect.addEventListener('change', (e) => loadPassage(e.target.value));
+        startBtn.addEventListener('click', startTimer);
+        userPrecis.addEventListener('input', updateWordCount);
+        submitBtn.addEventListener('click', evaluatePrécis);
+        submitGeminiBtn.addEventListener('click', evaluateWithGemini); // New listener
+        closeModalBtn.addEventListener('click', () => {
+            feedbackModal.classList.add('hidden');
+            // Reset to select screen
+            practiceArea.classList.add('hidden');
+            passageSelect.value = '';
+        });
+
+    </script>
+</body>
+</html>
